@@ -1,0 +1,8 @@
+services:
+  app:
+    build: !reset null
+    image: ghcr.io/saveriobutright/jobradar:0.1.1
+    ports: !override
+      - "127.0.0.1:${JOBRADAR_PORT:-8080}:8080"
+  postgres:
+    ports: !reset []
