@@ -1,49 +1,51 @@
 # JobRadar
 
-An extensible job intelligence platform for discovering and ranking data engineering and AI opportunities.
+JobRadar collects data engineering and AI job listings, ranks them against your profile, and shows which role, skills, and preferences contributed to each score.
 
-![Java](https://img.shields.io/badge/Java-17-ED8B00?logo=openjdk&logoColor=white)
-![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.1.1-6DB33F?logo=springboot&logoColor=white)
-![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-4169E1?logo=postgresql&logoColor=white)
-![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
-![Maven](https://img.shields.io/badge/Maven-Wrapper-C71A36?logo=apachemaven&logoColor=white)
 [![CI](https://github.com/saveriobutright/JobRadar/actions/workflows/ci.yml/badge.svg)](https://github.com/saveriobutright/JobRadar/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/saveriobutright/JobRadar?sort=semver)](https://github.com/saveriobutright/JobRadar/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-> JobRadar is under active development. It provides a tested pipeline from external job data to normalized PostgreSQL records, explainable relevance scoring, a searchable REST API, and a responsive web dashboard.
+![JobRadar dashboard showing job listings, search filters, and relevance scores](docs/images/dashboard.png)
 
-![JobRadar web dashboard](docs/images/dashboard.png)
+## Quick Start
+
+With Docker running, start the published JobRadar image and PostgreSQL from this repository:
+
+```bash
+git clone https://github.com/saveriobutright/JobRadar.git
+cd JobRadar
+docker compose -p jobradar-demo -f compose.yml -f compose.release.yml up -d --wait
+```
+
+Import the first page of live listings. On PowerShell:
+
+```powershell
+Invoke-RestMethod -Method Post -Uri 'http://localhost:8080/api/ingestions/jobs?page=1'
+```
+
+On macOS or Linux:
+
+```bash
+curl --fail -X POST 'http://localhost:8080/api/ingestions/jobs?page=1'
+```
+
+Open the [dashboard](http://localhost:8080) or browse the [jobs API](http://localhost:8080/api/jobs). To stop the demo and retain the imported listings:
+
+```bash
+docker compose -p jobradar-demo -f compose.yml -f compose.release.yml down
+```
+
+## Why a listing ranks higher
+
+For example, a remote, full-time **Data Engineer** listing that mentions **SQL, Python, and PostgreSQL** scores **71/100** with the default profile. It earns 45 points for the role, 11 for matching 3 of 11 configured skills, 10 for the job type, and 5 for remote work. The dashboard and API expose the signals behind each score. See [the scoring rules](#relevance-scoring).
 
 ## Features
 
-- Fetches current job listings from the Arbeitnow public API.
-- Converts provider-specific data into an immutable, source-neutral job model.
-- Converts HTML descriptions into normalized plain text.
-- Preserves provider tags and job types for search and scoring.
-- Supports replaceable job providers through the `JobSource` interface.
-- Persists normalized jobs in PostgreSQL.
-- Prevents duplicate listings with atomic database upserts.
-- Tracks when each listing was first seen, refreshed, and scored.
-- Calculates deterministic relevance scores from 0 to 100.
-- Explains every score through role, skill, job-type, and remote components.
-- Uses a configurable profile for data engineering and AI opportunities.
-- Orders stored jobs by publication date or relevance.
-- Manages schema changes through versioned Flyway migrations.
-- Provides a reproducible PostgreSQL environment with Docker Compose.
-- Packages the application in a multi-stage Java 17 container image.
-- Runs the application container as a dedicated non-root user.
-- Starts the application and PostgreSQL with health-aware Compose dependencies.
-- Smoke-tests the complete container stack in GitHub Actions.
-- Exposes manual ingestion and persisted search through Spring MVC REST endpoints.
-- Supports opt-in scheduled ingestion with configurable page and delays.
-- Filters stored jobs by title or company text, location, and remote status.
-- Returns deterministic one-based pagination with total result metadata.
-- Produces standard Problem Detail responses for invalid requests.
-- Provides a responsive web dashboard for exploring persisted opportunities.
-- Supports dashboard filtering, relevance sorting, pagination, and URL-based search state.
-- Opens each result directly on the original provider website.
-- Uses Testcontainers to verify persistence against a real PostgreSQL instance.
+- Imports listings from Arbeitnow and normalizes them behind a replaceable provider interface.
+- Uses atomic PostgreSQL upserts to deduplicate listings and preserve when they were first seen.
+- Supports manual and scheduled ingestion, with configurable scoring and deterministic pagination.
+- Runs persistence tests against PostgreSQL via Testcontainers and smoke-tests the Docker stack in CI.
 
 ## Architecture
 
@@ -87,72 +89,15 @@ Manual requests and the opt-in scheduler both delegate to `JobIngestionService`.
 
 The multi-stage `Dockerfile` builds the Spring Boot artifact separately from the lightweight Java 17 runtime image. Docker Compose connects the non-root application container to PostgreSQL, waits for database readiness, and exposes health checks for both services.
 
-## Requirements
+## Local development
 
-- Docker Desktop or Docker Engine with Docker Compose for the recommended container workflow
-- Java 17 or later for running the application directly from source
-- An Internet connection for the initial image build and live job retrieval
-
-A global Maven installation is not required because the repository includes the Maven Wrapper. Java is not required on the host when the complete application is run through Docker Compose.
-
-Docker must be running for the complete stack and for persistence integration tests.
-
-## Quick Start
-
-Clone the repository:
+Use Docker Compose to build the current source alongside PostgreSQL:
 
 ```bash
-git clone https://github.com/saveriobutright/JobRadar.git
-cd JobRadar
+docker compose up --build -d --wait
 ```
 
-### Run the complete stack with Docker
-
-Build and start JobRadar together with PostgreSQL:
-
-```bash
-docker compose up --build -d
-```
-
-Wait until both services are healthy:
-
-```bash
-docker compose ps
-```
-
-The web dashboard will be available at:
-
-```text
-http://localhost:8080
-```
-
-The REST API will be available at:
-
-```text
-http://localhost:8080/api/jobs
-```
-
-A new database initially contains no opportunities. Populate it from another terminal:
-
-```powershell
-Invoke-RestMethod `
-    -Method Post `
-    -Uri 'http://localhost:8080/api/ingestions/jobs?page=1'
-```
-
-On macOS or Linux:
-
-```bash
-curl -X POST "http://localhost:8080/api/ingestions/jobs?page=1"
-```
-
-Stop and remove the containers while preserving the PostgreSQL volume:
-
-```bash
-docker compose down
-```
-
-To remove the containers and all persisted development data, use `docker compose down --volumes`.
+Java 17 is required when running directly from source. The repository includes the Maven Wrapper. Live ingestion requires internet access.
 
 ### Configure the stack
 
@@ -605,6 +550,8 @@ Please use the public API responsibly and review the provider's terms before ope
 ## Releases
 
 The current stable release is `v0.1.1`.
+
+The published [container image](https://github.com/saveriobutright/JobRadar/pkgs/container/jobradar) is available for Linux on AMD64 and ARM64.
 
 Version history and notable changes are documented in [CHANGELOG.md](CHANGELOG.md). Published versions and downloadable source archives are available through [GitHub Releases](https://github.com/saveriobutright/JobRadar/releases).
 
