@@ -413,6 +413,8 @@ src/main/resources/db/migration
 
 ## Run the Tests
 
+[Reproduce the HTTP benchmark](benchmarks/README.md) with an isolated PostgreSQL database.
+
 Docker must be running because the persistence tests start an isolated PostgreSQL container.
 
 On Windows:

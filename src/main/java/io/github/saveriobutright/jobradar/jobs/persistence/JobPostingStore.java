@@ -411,8 +411,8 @@ public class JobPostingStore {
         if (criteria.query() != null) {
             conditions.add("""
                     (
-                        POSITION(LOWER(:query) IN LOWER(title)) > 0
-                        OR POSITION(LOWER(:query) IN LOWER(company)) > 0
+                        POSITION(LOWER(:query) IN search_title) > 0
+                        OR POSITION(LOWER(:query) IN search_company) > 0
                     )
                     """.strip());
             parameters.put("query", criteria.query());
