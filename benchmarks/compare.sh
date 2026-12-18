@@ -38,3 +38,6 @@ for variant in before after; do
   wait "$pid" || true
   pid=""
 done
+
+# Verify the candidate after timing so test fixtures cannot affect the comparison.
+(cd . && mvn -B test)
