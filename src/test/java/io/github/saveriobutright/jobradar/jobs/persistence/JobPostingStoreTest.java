@@ -401,4 +401,21 @@ class JobPostingStoreTest {
                         "low-relevance"
                 );
     }
+
+    @Test
+    void searchesLiteralSubstringsAfterAnUpsert() {
+        URI url = URI.create("https://example.invalid/job");
+        Instant now = Instant.parse("2026-01-01T00:00:00Z");
+        store.upsert(new JobPosting("test", "1", "Java_%", "Firm", "Rende", true, url, now));
+        store.upsert(new JobPosting("test", "2", "JavaXX", "Firm", "Rende", true, url, now));
+        var literal = new JobSearchCriteria(1, 10, "VA_%", null, null, JobSort.NEWEST);
+        assertThat(store.count(literal)).isOne();
+        assertThat(store.find(literal)).extracting(StoredJobPosting::sourceId).containsExactly("1");
+
+        store.upsert(new JobPosting("test", "1", "Backend", "Labs", "Rende", true, url, now));
+        assertThat(store.find(literal)).isEmpty();
+        var company = new JobSearchCriteria(1, 10, "aBs", null, null, JobSort.NEWEST);
+        assertThat(store.count(company)).isOne();
+        assertThat(store.find(company)).extracting(StoredJobPosting::sourceId).containsExactly("1");
+    }
 }
